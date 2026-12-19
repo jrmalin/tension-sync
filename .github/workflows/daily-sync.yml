@@ -1,0 +1,69 @@
+name: Daily Tension Board Sync
+
+on:
+  schedule:
+    # 12:17 UTC daily (~5:17 AM MST / 6:17 AM MDT)
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tension-board-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install BoardLib
+        run: python -m pip install --upgrade pip && pip install boardlib
+
+      - name: Restore cached Tension SQLite database
+        uses: actions/cache@v4
+        with:
+          path: tension.sqlite3
+          key: tension-sqlite-${{ github.run_id }}
+          restore-keys: |
+            tension-sqlite-
+
+      - name: Sync Tension Board climb database
+        env:
+          TENSION_USERNAME: ${{ secrets.TENSION_USERNAME }}
+          TENSION_PASSWORD: ${{ secrets.TENSION_PASSWORD }}
+        run: |
+          boardlib database tension tension.sqlite3 --username="$TENSION_USERNAME"
+
+      - name: Export Tension Board logbook to CSV
+        env:
+          TENSION_USERNAME: ${{ secrets.TENSION_USERNAME }}
+          TENSION_PASSWORD: ${{ secrets.TENSION_PASSWORD }}
+        run: |
+          boardlib logbook tension \
+            --username="$TENSION_USERNAME" \
+            --output=tension.csv \
+            --database-path=tension.sqlite3
+
+      - name: Commit and push tension.csv if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tension.csv
+          if git diff --cached --quiet; then
+            echo "No changes to tension.csv; skipping commit."
+          else
+            git commit -m "chore: update tension.csv ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi
