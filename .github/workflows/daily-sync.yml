@@ -64,6 +64,10 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to tension.csv; skipping commit."
           else
-            git commit -m "chore: update tension.csv ($(date -u +'%Y-%m-%d'))"
+            SNAP_DATE=$(date -u +'%Y-%m-%d')
+            mkdir -p history
+            cp tension.csv "history/${SNAP_DATE}.csv"
+            git add "history/${SNAP_DATE}.csv"
+            git commit -m "chore: update tension.csv (${SNAP_DATE})"
             git push
           fi
