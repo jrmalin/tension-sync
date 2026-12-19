@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install BoardLib
-        run: python -m pip install --upgrade pip && pip install boardlib
+        run: python -m pip install --upgrade pip && pip install boardlib "pandas<3"
 
       - name: Restore cached Tension SQLite database
         uses: actions/cache@v4
